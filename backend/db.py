@@ -50,6 +50,8 @@ CREATE TABLE IF NOT EXISTS ore_lots(
   gross_tonnes REAL NOT NULL,
   status TEXT NOT NULL,
   sampled_at REAL,
+  closed_at REAL,
+  closed_by TEXT NOT NULL DEFAULT '',
   note TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS sample_seals(
@@ -165,6 +167,36 @@ CREATE TABLE IF NOT EXISTS lock_events(
   reason TEXT NOT NULL DEFAULT '',
   created_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS lock_holds(
+  resource_key TEXT PRIMARY KEY,
+  holder TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  acquired_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS lock_traces(
+  id INTEGER PRIMARY KEY,
+  code TEXT UNIQUE NOT NULL,
+  resource_key TEXT NOT NULL,
+  contender TEXT NOT NULL,
+  holder TEXT NOT NULL,
+  outcome TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  created_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS shadow_seals(
+  id INTEGER PRIMARY KEY,
+  code TEXT UNIQUE NOT NULL,
+  sample_id INTEGER NOT NULL REFERENCES sample_seals(id),
+  lot_id INTEGER NOT NULL REFERENCES ore_lots(id),
+  status TEXT NOT NULL,
+  intent TEXT NOT NULL DEFAULT 'shadow',
+  drafted_at REAL NOT NULL,
+  drafted_by TEXT NOT NULL DEFAULT '',
+  promoted_at REAL,
+  note TEXT NOT NULL DEFAULT ''
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_shadow_live
+  ON shadow_seals(sample_id) WHERE status='shadow';
 CREATE TABLE IF NOT EXISTS change_history(
   id INTEGER PRIMARY KEY,
   entity_type TEXT NOT NULL,
@@ -189,6 +221,16 @@ def _load_json(name: str):
     if not path.exists():
         return []
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """补齐旧库缺失列（不重建表、不动登录口）。"""
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(ore_lots)").fetchall()}
+    if "closed_at" not in cols:
+        conn.execute("ALTER TABLE ore_lots ADD COLUMN closed_at REAL")
+    if "closed_by" not in cols:
+        conn.execute("ALTER TABLE ore_lots ADD COLUMN closed_by TEXT NOT NULL DEFAULT ''")
+    conn.commit()
 
 
 def record_change(
@@ -233,8 +275,8 @@ def seed(conn: sqlite3.Connection) -> None:
         )
     for row in _load_json("ore_lots.json"):
         conn.execute(
-            "INSERT INTO ore_lots(code,mine_id,ore_kind,gross_tonnes,status,sampled_at,note) "
-            "VALUES(?,?,?,?,?,?,?)",
+            "INSERT INTO ore_lots(code,mine_id,ore_kind,gross_tonnes,status,sampled_at,closed_at,closed_by,note) "
+            "VALUES(?,?,?,?,?,?,?,?,?)",
             (
                 row["code"],
                 row["mine_id"],
@@ -242,6 +284,8 @@ def seed(conn: sqlite3.Connection) -> None:
                 row["gross_tonnes"],
                 row["status"],
                 _t(row.get("sampled_at")),
+                _t(row.get("closed_at")),
+                row.get("closed_by", ""),
                 row.get("note", ""),
             ),
         )
@@ -415,6 +459,7 @@ def seed(conn: sqlite3.Connection) -> None:
 def init_db() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA)
+        _migrate(conn)
         seed(conn)
 
 
@@ -422,6 +467,16 @@ def row_to_dict(row: sqlite3.Row | None):
     if row is None:
         return None
     return {k: row[k] for k in row.keys()}
+
+
+def fmt_ts(value) -> str:
+    """时间戳转「YYYY-MM-DD HH:MM:SS」；空值留空。"""
+    if value in (None, ""):
+        return ""
+    try:
+        return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(float(value)))
+    except (TypeError, ValueError):
+        return str(value)
 
 
 def rows_to_list(rows) -> list:

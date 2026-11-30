@@ -26,7 +26,22 @@ class MineBody(BaseModel):
 @router.get("")
 def list_mines(user=Depends(current_user)):
     with connect() as conn:
-        return rows_to_list(conn.execute("SELECT * FROM mines ORDER BY id").fetchall())
+        rows = rows_to_list(conn.execute("SELECT * FROM mines ORDER BY id").fetchall())
+        for item in rows:
+            item["lots_total"] = conn.execute(
+                "SELECT COUNT(*) c FROM ore_lots WHERE mine_id=?", (item["id"],)
+            ).fetchone()["c"]
+            item["lots_closed"] = conn.execute(
+                "SELECT COUNT(*) c FROM ore_lots WHERE mine_id=? AND status='closed'", (item["id"],)
+            ).fetchone()["c"]
+            item["seal_ban_lots"] = [
+                r["code"]
+                for r in conn.execute(
+                    "SELECT code FROM ore_lots WHERE mine_id=? AND status='closed' ORDER BY code",
+                    (item["id"],),
+                ).fetchall()
+            ]
+        return rows
 
 
 @router.get("/{mine_id}")
@@ -35,7 +50,21 @@ def get_mine(mine_id: int, user=Depends(current_user)):
         row = conn.execute("SELECT * FROM mines WHERE id=?", (mine_id,)).fetchone()
         if not row:
             raise HTTPException(404, "矿山不存在")
-        return row_to_dict(row)
+        item = row_to_dict(row)
+        item["lots_total"] = conn.execute(
+            "SELECT COUNT(*) c FROM ore_lots WHERE mine_id=?", (mine_id,)
+        ).fetchone()["c"]
+        item["lots_closed"] = conn.execute(
+            "SELECT COUNT(*) c FROM ore_lots WHERE mine_id=? AND status='closed'", (mine_id,)
+        ).fetchone()["c"]
+        item["seal_ban_lots"] = [
+            r["code"]
+            for r in conn.execute(
+                "SELECT code FROM ore_lots WHERE mine_id=? AND status='closed' ORDER BY code",
+                (mine_id,),
+            ).fetchall()
+        ]
+        return item
 
 
 @router.post("")

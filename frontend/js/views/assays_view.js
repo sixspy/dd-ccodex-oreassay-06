@@ -19,8 +19,9 @@ window.OAAssays = {
     },
     rowClass(row) {
       const s = row.status;
-      if (s === "sealed" || s === "locked" || s === "posted" || s === "released") return "row-ok";
-      if (s === "draft" || s === "open" || s === "running") return "row-warn";
+      if (row.lot_closed) return "row-bad";
+      if (s === "sealed" || s === "locked" || s === "posted" || s === "released" || s === "completed") return "row-ok";
+      if (s === "draft" || s === "open" || s === "running" || s === "pending") return "row-warn";
       if (s === "rejected" || s === "voided") return "row-bad";
       return "";
     }
@@ -35,10 +36,11 @@ window.OAAssays = {
     <p class="hint" v-if="loading">加载中…</p>
     <div class="table-wrap" v-else>
       <table class="data-table">
-        <thead><tr><th>code</th><th>sample_code</th><th>status</th><th>cu_pct</th><th>fe_pct</th></tr></thead>
+        <thead><tr><th>code</th><th>sample_code</th><th>status</th><th>cu_pct</th><th>fe_pct</th><th>lot_code</th><th>样流</th></tr></thead>
         <tbody>
           <tr v-for="row in filtered" :key="row.id" :class="rowClass(row)">
-            <td>{{ row.code }}</td><td>{{ row.sample_code }}</td><td>{{ row.status }}</td><td>{{ row.cu_pct }}</td><td>{{ row.fe_pct }}</td>
+            <td>{{ row.code }}</td><td>{{ row.sample_code }}</td><td>{{ row.status }}</td><td>{{ row.cu_pct }}</td><td>{{ row.fe_pct }}</td><td>{{ row.lot_code }}</td>
+            <td><span class="badge" :class="{stub: row.lot_closed}">{{ row.stream_state }}</span></td>
           </tr>
         </tbody>
       </table>
@@ -48,7 +50,7 @@ window.OAAssays = {
     <section class="panel help">
       <h3>业务提示</h3>
       <p>矿批取样后须先封样冻结，才能出具正式品位证并回写交割吨位。</p>
-      <p>扣湿锁定后方可交割；交割回写后方可发运放行。</p>
+      <p>闭批矿批样流止：已关批矿批的化验样不得再开新化验单。</p>
     </section>
   </div>`
 };

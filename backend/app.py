@@ -20,6 +20,7 @@ from mine_svc import router as mines_router
 from moisture_svc import router as moisture_router
 from rejects_svc import router as rejects_router
 from samples_svc import router as samples_router
+from samples_svc import shadow_router
 from settle_svc import router as settle_router
 from ship_svc import router as ship_router
 from stubs_svc import router as stubs_router
@@ -42,6 +43,7 @@ for r in (
     mines_router,
     lots_router,
     samples_router,
+    shadow_router,
     assays_router,
     grades_router,
     moisture_router,

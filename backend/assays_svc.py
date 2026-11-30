@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from auth import current_user, require_roles
-from db import audit, connect, row_to_dict, rows_to_list, record_change
+from db import audit, connect, fmt_ts, row_to_dict, rows_to_list, record_change
 
 router = APIRouter(prefix="/api/assays", tags=["assays"])
 
@@ -31,8 +31,10 @@ class AssayResultBody(BaseModel):
 def list_assays(user=Depends(current_user), sample_id: int | None = Query(None)):
     with connect() as conn:
         q = (
-            "SELECT a.*, s.code sample_code, b.name bench_name FROM assay_runs a "
+            "SELECT a.*, s.code sample_code, s.lot_id, l.code lot_code, l.status lot_status, "
+            "b.name bench_name FROM assay_runs a "
             "JOIN sample_seals s ON s.id=a.sample_id "
+            "JOIN ore_lots l ON l.id=s.lot_id "
             "LEFT JOIN lab_benches b ON b.id=a.bench_id WHERE 1=1"
         )
         args: list = []
@@ -40,7 +42,11 @@ def list_assays(user=Depends(current_user), sample_id: int | None = Query(None))
             q += " AND a.sample_id=?"
             args.append(sample_id)
         q += " ORDER BY a.id DESC"
-        return rows_to_list(conn.execute(q, args).fetchall())
+        rows = rows_to_list(conn.execute(q, args).fetchall())
+        for item in rows:
+            item["lot_closed"] = item["lot_status"] == "closed"
+            item["stream_state"] = "样流止" if item["lot_closed"] else "在册"
+        return rows
 
 
 @router.get("/{assay_id}")
@@ -58,6 +64,9 @@ def start_assay(body: AssayBody, user=Depends(require_roles("assayer", "admin"))
         sample = conn.execute("SELECT * FROM sample_seals WHERE id=?", (body.sample_id,)).fetchone()
         if not sample:
             raise HTTPException(404, "矿样不存在")
+        lot = conn.execute("SELECT * FROM ore_lots WHERE id=?", (sample["lot_id"],)).fetchone()
+        if lot and lot["status"] == "closed":
+            raise HTTPException(409, f"矿批 {lot['code']} 已于 {fmt_ts(lot['closed_at'])} 关闭，样流止，不可开炉")
         bench = conn.execute("SELECT * FROM lab_benches WHERE id=?", (body.bench_id,)).fetchone()
         if not bench:
             raise HTTPException(404, "化验台不存在")

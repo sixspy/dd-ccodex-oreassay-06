@@ -4,5 +4,7 @@
   {"code": "SMP-FE-003", "lot_id": 3, "status": "sealed", "weight_kg": 3.0, "taken_at": 1732800600, "sealed_at": 1732800700, "sealed_by": "assayer", "bench_label": "C台", "note": "铁矿全水样"},
   {"code": "SMP-AU-004", "lot_id": 4, "status": "sealed", "weight_kg": 1.8, "taken_at": 1732799100, "sealed_at": 1732799200, "sealed_by": "admin", "bench_label": "金台", "note": "火法复验样"},
   {"code": "SMP-CU-005", "lot_id": 5, "status": "draft", "weight_kg": 2.4, "taken_at": 1732803100, "sealed_at": null, "sealed_by": null, "bench_label": "A台", "note": ""},
-  {"code": "SMP-FE-006", "lot_id": 6, "status": "sealed", "weight_kg": 2.8, "taken_at": 1732801600, "sealed_at": 1732801700, "sealed_by": "assayer", "bench_label": "C台", "note": ""}
+  {"code": "SMP-FE-006", "lot_id": 6, "status": "sealed", "weight_kg": 2.8, "taken_at": 1732801600, "sealed_at": 1732801700, "sealed_by": "assayer", "bench_label": "C台", "note": ""},
+  {"code": "SMP-TC-07-A", "lot_id": 7, "status": "draft", "weight_kg": 2.6, "taken_at": 1732804100, "sealed_at": null, "sealed_by": null, "bench_label": "A台", "note": "关批前草稿样"},
+  {"code": "SMP-TC-07-B", "lot_id": 7, "status": "sealed", "weight_kg": 2.4, "taken_at": 1732804200, "sealed_at": 1732805600, "sealed_by": "assayer", "bench_label": "B台", "note": "事故：关批后偷封，待联检记滞后封样"}
 ]

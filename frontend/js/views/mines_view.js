@@ -19,11 +19,15 @@ window.OAMines = {
     },
     rowClass(row) {
       const s = row.status;
+      if (row.lots_closed > 0) return "row-warn";
       if (s === "sealed" || s === "locked" || s === "posted" || s === "released") return "row-ok";
       if (s === "draft" || s === "open" || s === "running") return "row-warn";
       if (s === "rejected" || s === "voided") return "row-bad";
       return "";
-    }
+    },
+    hasBan(row) { return (row.seal_ban_lots || []).length > 0; },
+    banCount(row) { return (row.seal_ban_lots || []).length; },
+    banTitle(row) { return (row.seal_ban_lots || []).join("、"); }
   },
   template: `
   <div class="view-mines">
@@ -35,10 +39,15 @@ window.OAMines = {
     <p class="hint" v-if="loading">加载中…</p>
     <div class="table-wrap" v-else>
       <table class="data-table">
-        <thead><tr><th>code</th><th>name</th><th>region</th><th>ore_kind</th><th>capacity_tpy</th><th>status</th></tr></thead>
+        <thead><tr><th>code</th><th>name</th><th>region</th><th>ore_kind</th><th>capacity_tpy</th><th>status</th><th>闭批矿批</th><th>封样禁令</th></tr></thead>
         <tbody>
           <tr v-for="row in filtered" :key="row.id" :class="rowClass(row)">
             <td>{{ row.code }}</td><td>{{ row.name }}</td><td>{{ row.region }}</td><td>{{ row.ore_kind }}</td><td>{{ row.capacity_tpy }}</td><td>{{ row.status }}</td>
+            <td>{{ row.lots_closed }} / {{ row.lots_total }}</td>
+            <td>
+              <span class="badge" v-if="hasBan(row)" :title="banTitle(row)">封样栏封死 {{ banCount(row) }} 批</span>
+              <span class="muted" v-else>无</span>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -48,7 +57,7 @@ window.OAMines = {
     <section class="panel help">
       <h3>业务提示</h3>
       <p>矿批取样后须先封样冻结，才能出具正式品位证并回写交割吨位。</p>
-      <p>扣湿锁定后方可交割；交割回写后方可发运放行。</p>
+      <p>本页只核矿批态与封样禁令：闭批矿批封样栏封死，禁止新封样。</p>
     </section>
   </div>`
 };
